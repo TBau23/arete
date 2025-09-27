@@ -8,9 +8,11 @@ const FocusTimer = () => {
   const [isActive, setIsActive] = useState(false);
   const [sessionStatus, setSessionStatus] = useState('setup'); // 'setup', 'active', 'completed', 'failed'
   const [canCancel, setCanCancel] = useState(true);
+  const [graceTimeLeft, setGraceTimeLeft] = useState(30);
   
   const intervalRef = useRef(null);
   const graceTimeoutRef = useRef(null);
+  const graceIntervalRef = useRef(null);
 
   // Format time as MM:SS
   const formatTime = (seconds) => {
@@ -20,7 +22,7 @@ const FocusTimer = () => {
   };
 
   // Duration options (25 min to 120 min)
-  const durationOptions = [25, 30, 45, 60, 90, 120];
+  const durationOptions = [0.5,25, 30, 45, 60, 90, 120];
 
   // Start timer
   const startTimer = () => {
@@ -28,10 +30,24 @@ const FocusTimer = () => {
     setIsActive(true);
     setSessionStatus('active');
     setCanCancel(true);
+    setGraceTimeLeft(30);
 
-    // Grace period - can cancel without penalty for 30 seconds
+    // Grace period countdown
+    graceIntervalRef.current = setInterval(() => {
+      setGraceTimeLeft((time) => {
+        if (time <= 1) {
+          setCanCancel(false);
+          clearInterval(graceIntervalRef.current);
+          return 0;
+        }
+        return time - 1;
+      });
+    }, 1000);
+
+    // Backup timeout in case interval fails
     graceTimeoutRef.current = setTimeout(() => {
       setCanCancel(false);
+      clearInterval(graceIntervalRef.current);
     }, 30000);
   };
 
@@ -41,6 +57,7 @@ const FocusTimer = () => {
     setSessionStatus('completed');
     clearInterval(intervalRef.current);
     clearTimeout(graceTimeoutRef.current);
+    clearInterval(graceIntervalRef.current);
     
     // Calculate coins earned
     const baseCoins = 10;
@@ -60,6 +77,7 @@ const FocusTimer = () => {
       setIsActive(false);
       clearInterval(intervalRef.current);
       clearTimeout(graceTimeoutRef.current);
+      clearInterval(graceIntervalRef.current);
 
       if (canCancel) {
         // Grace period cancellation
@@ -97,6 +115,7 @@ const FocusTimer = () => {
     setCanCancel(true);
     clearInterval(intervalRef.current);
     clearTimeout(graceTimeoutRef.current);
+    clearInterval(graceIntervalRef.current);
   };
 
   // Timer countdown effect
@@ -123,6 +142,7 @@ const FocusTimer = () => {
     return () => {
       clearInterval(intervalRef.current);
       clearTimeout(graceTimeoutRef.current);
+      clearInterval(graceIntervalRef.current);
     };
   }, []);
 
@@ -179,7 +199,7 @@ const FocusTimer = () => {
           {canCancel && (
             <View style={styles.graceContainer}>
               <Ionicons name="shield-checkmark" size={16} color="#4CAF50" />
-              <Text style={styles.graceText}>Grace period active (30s)</Text>
+              <Text style={styles.graceText}>Grace period: {graceTimeLeft}s</Text>
             </View>
           )}
 
